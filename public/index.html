@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f3f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#17121c" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <!-- use-credentials: without it the browser asks for this file without the lab certificate. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+    <title>Podcasts | Homelab</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand-group">
+        <a class="home-link" href="https://home.lab.internal/" aria-label="Homepage, all apps" title="All apps">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
+        </a>
+        <a class="brand" href="#list">podcasts</a>
+      </div>
+      <nav class="tabs" aria-label="Views">
+        <a href="#list" data-view="list">My list</a>
+        <a href="#discover" data-view="discover">Discover</a>
+        <a href="#foryou" data-view="foryou">Suggestions</a>
+      </nav>
+      <form class="search" id="search-form" role="search">
+        <label class="sr-only" for="search">Search a podcast or a host</label>
+        <input id="search" type="search" maxlength="100" placeholder="Podcast, host" autocomplete="off">
+      </form>
+      <button class="chip" id="edit-name" type="button" title="Change your name" hidden></button>
+    </header>
+
+    <main>
+      <h1 class="sr-only" id="page-title">Podcasts</h1>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <p class="page-error" id="page-error" role="alert" hidden></p>
+
+      <div class="filters" id="filters">
+        <div class="chips" id="progress-chips" role="group" aria-label="Progress"></div>
+        <div class="chips" id="list-chips" role="group" aria-label="Kind of podcasts"></div>
+        <div class="chips" id="audience-chips" role="group" aria-label="Who it is for"></div>
+        <div class="selects">
+          <label id="whose-label"><span>Whose list</span><select id="whose"></select></label>
+          <label><span>Category</span><select id="genre"></select></label>
+          <label id="followed-label"><span>On a list</span><select id="followed"></select></label>
+          <label id="sort-label"><span>Order</span>
+            <select id="sort">
+              <option value="popular">Charts first</option>
+              <option value="latest">Latest episode</option>
+              <option value="title">Title</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
+      <p class="hidden-series" id="hidden-series" hidden><button class="link-button" id="show-hidden" type="button"></button></p>
+      <ul class="grid" id="grid"></ul>
+      <div class="after-grid">
+        <button class="button" id="more" type="button" hidden>Show more</button>
+        <button class="button" id="search-online" type="button" hidden></button>
+      </div>
+    </main>
+
+    <footer class="credits">
+      <p><span id="catalog-status"></span> <button class="link-button" id="sync" type="button" hidden>Update now</button></p>
+      <p class="credits-sources">
+        <span>Podcast directory and charts from Apple Podcasts; episodes from each podcast's own feed.
+          Not endorsed by Apple.</span>
+      </p>
+    </footer>
+
+    <dialog class="names" id="names" aria-labelledby="names-heading">
+      <form id="names-form" autocomplete="off">
+        <h2 id="names-heading">Your name</h2>
+        <label><span class="sr-only">Name</span><input id="name" maxlength="40" required></label>
+        <p class="page-error" id="name-error" role="alert" hidden></p>
+        <div class="review-actions">
+          <button class="button button-primary" type="submit">Save</button>
+          <button class="button" id="names-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="show" id="show" aria-labelledby="show-title">
+      <button class="close" id="show-close" type="button" aria-label="Close">×</button>
+      <div class="show-body">
+        <div class="show-poster" id="show-poster"></div>
+        <div class="show-info">
+          <h2 id="show-title"></h2>
+          <p class="muted" id="show-facts"></p>
+          <p id="show-overview"></p>
+          <p><a id="show-link" rel="noreferrer" target="_blank">See it on Apple Podcasts</a></p>
+          <p class="page-error" id="show-error" role="alert" hidden></p>
+
+          <section id="mine" aria-labelledby="mine-heading">
+            <h3 id="mine-heading">Your list</h3>
+            <div class="chips" id="status-chips" role="group" aria-label="Your progress"></div>
+            <p class="muted" id="place-text" role="status"></p>
+            <div class="catch-up" id="catch-up">
+              <button class="button button-primary" id="next" type="button"></button>
+              <button class="button" id="from-now" type="button">Nothing left to hear</button>
+              <button class="button" id="from-start" type="button">From the first episode</button>
+            </div>
+          </section>
+
+          <div id="other"></div>
+
+          <form id="review" aria-labelledby="review-heading">
+            <h3 id="review-heading">Your rating</h3>
+            <div class="stars" id="stars" role="group" aria-label="Stars, from 1 to 5"></div>
+            <label><span>Comment</span>
+              <textarea id="comment" rows="3" maxlength="2000" placeholder="What you liked or not. Names of hosts or themes count in your suggestions."></textarea>
+            </label>
+            <div class="review-actions">
+              <button class="button button-primary" type="submit">Save</button>
+              <span class="muted" id="review-status" role="status"></span>
+            </div>
+          </form>
+
+          <section aria-labelledby="episodes-heading">
+            <h3 id="episodes-heading">Episodes</h3>
+            <p class="muted" id="episodes-note"></p>
+            <ul class="episodes" id="episodes"></ul>
+          </section>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>
