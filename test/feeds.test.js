@@ -40,5 +40,19 @@ test("only public addresses are fetched, also after a redirect", async () => {
   await assert.rejects(feeds.read("https://feeds.example.com/redirect"), /not public/);
   await assert.rejects(feeds.read("file:///etc/passwd"), /not http/);
   assert.ok(!asked.some((url) => url.includes("192.168")), "the private address was never asked");
-  assert.deepEqual(feeds.requests, { ok: 1, error: 4 });
+  assert.deepEqual(feeds.requests, { ok: 1, truncated: 0, error: 4 });
+});
+
+test("a feed over the size limit keeps its first episodes", async () => {
+  const xml = feedXml(PODCASTS[0], 3);
+  const cut = xml.indexOf("</item>", xml.indexOf("</item>") + 1) + 20; // two full episodes, then part of the third
+  const resolve = async () => [{ address: "93.184.216.34" }];
+  const feeds = createFeeds({ fetchImpl: async () => new Response(xml), resolve, maxBytes: cut });
+  const feed = await feeds.read("https://feeds.example.com/big.xml");
+  assert.equal(feed.truncated, true);
+  assert.equal(feed.episodes.length, 2);
+  // Nothing complete in the part kept: refused.
+  const tiny = createFeeds({ fetchImpl: async () => new Response(xml), resolve, maxBytes: xml.indexOf("<item") + 10 });
+  await assert.rejects(tiny.read("https://feeds.example.com/big.xml"), /too large/);
+  assert.deepEqual(feeds.requests, { ok: 0, truncated: 1, error: 0 });
 });

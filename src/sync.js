@@ -119,9 +119,9 @@ export function createSync({ database, apple, feeds, clock = () => new Date(), f
     event("info", "charts_read", { charts: read, podcasts: ranks.size });
   }
 
-  // Feeds due: of followed podcasts after 20 hours, of the others after 30 days.
+  // Feeds due: of followed podcasts and failed feeds after 20 hours, of the others after 30 days.
   const DUE = `feed_url IS NOT NULL AND (feed_at IS NULL OR feed_at < CASE
-    WHEN id IN (SELECT podcast_id FROM follows) THEN ? ELSE ? END)`;
+    WHEN feed_error IS NOT NULL OR id IN (SELECT podcast_id FROM follows) THEN ? ELSE ? END)`;
   const ages = () => {
     const now = clock().getTime();
     return [new Date(now - FOLLOWED_FEED_AGE).toISOString(), new Date(now - OTHER_FEED_AGE).toISOString()];
@@ -135,7 +135,9 @@ export function createSync({ database, apple, feeds, clock = () => new Date(), f
     const row = database.prepare("SELECT feed_url FROM podcasts WHERE id = ?").get(id);
     if (!row?.feed_url) return false;
     try {
-      saveFeed(database, id, await feeds.read(row.feed_url), clock());
+      const feed = await feeds.read(row.feed_url);
+      saveFeed(database, id, feed, clock());
+      if (feed.truncated) event("info", "feed_truncated", { podcast: id, episodes: feed.episodes.length });
       return true;
     } catch (error) {
       if (stopped) return false;

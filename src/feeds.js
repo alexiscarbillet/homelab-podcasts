@@ -43,24 +43,31 @@ async function checkUrl(url, resolve) {
   return parsed;
 }
 
-async function readLimited(response) {
-  const declared = Number(response.headers.get("content-length") ?? 0);
-  if (declared > MAX_FEED_BYTES) {
-    await response.body?.cancel();
-    throw new FeedError("The feed is too large.");
-  }
+// A long-running podcast's feed can pass 15 MB. Feeds list the newest episodes first, so only the
+// beginning is kept: the download stops there, and parseFeed reads the episodes that are complete.
+async function readLimited(response, maxBytes) {
   const chunks = [];
   let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > MAX_FEED_BYTES) throw new FeedError("The feed is too large.");
-    chunks.push(chunk);
+  let truncated = false;
+  if (!response.body) return { text: "", truncated };
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (size + value.length > maxBytes) {
+      chunks.push(value.subarray(0, maxBytes - size));
+      truncated = true;
+      await reader.cancel().catch(() => {});
+      break;
+    }
+    size += value.length;
+    chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return { text: Buffer.concat(chunks).toString("utf8"), truncated };
 }
 
-export function createFeeds({ fetchImpl = fetch, resolve = (host) => lookup(host, { all: true }) } = {}) {
-  const requests = { ok: 0, error: 0 };
+export function createFeeds({ fetchImpl = fetch, resolve = (host) => lookup(host, { all: true }), maxBytes = MAX_FEED_BYTES } = {}) {
+  const requests = { ok: 0, truncated: 0, error: 0 };
   const closing = new AbortController();
 
   async function fetchText(url) {
@@ -88,7 +95,7 @@ export function createFeeds({ fetchImpl = fetch, resolve = (host) => lookup(host
         await response.body?.cancel();
         throw new FeedError(`The feed returned HTTP ${response.status}.`);
       }
-      return readLimited(response);
+      return readLimited(response, maxBytes);
     }
     throw new FeedError("The feed redirects too many times.");
   }
@@ -100,9 +107,11 @@ export function createFeeds({ fetchImpl = fetch, resolve = (host) => lookup(host
     },
     async read(url) {
       try {
-        const feed = parseFeed(await fetchText(url));
-        requests.ok += 1;
-        return feed;
+        const { text, truncated } = await fetchText(url);
+        const feed = parseFeed(text);
+        if (truncated && feed.episodes.length === 0) throw new FeedError("The feed is too large: no complete episode in its first 15 MB.");
+        requests[truncated ? "truncated" : "ok"] += 1;
+        return { ...feed, truncated };
       } catch (error) {
         requests.error += 1;
         throw error instanceof FeedError ? error : new FeedError(error.message);

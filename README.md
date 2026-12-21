@@ -45,10 +45,11 @@ from the person's own suggestions and from the ones for both.
   day, then the details of those podcasts (lookup); the search finds the others. One request every
   3 seconds at most.
 - Each podcast's own RSS feed for its language, description, keywords and episodes (the newest
-  300): every day for the podcasts on a list, once a month for the others, a few at a time. Feed
-  addresses come from Apple, never from a person; the app still fetches only public addresses (no
-  private, loopback or link-local IP, no `.internal`/`.local` name), also after a redirect, and
-  at most 15 MB.
+  300): every day for the podcasts on a list and for a feed that failed, once a month for the
+  others, a few at a time. Feed addresses come from Apple, never from a person; the app still
+  fetches only public addresses (no private, loopback or link-local IP, no `.internal`/`.local`
+  name), also after a redirect. It reads at most the first 15 MB of a feed: feeds list the newest
+  episodes first, so a very long one keeps its recent episodes (`feed_truncated` in the log).
 - Artwork is fetched from Apple's image servers once and kept in a cache, so that browsers only
   talk to this app.
 
